@@ -56,19 +56,22 @@ object IaApi {
     suspend fun playUrl(id: String): String? = withContext(Dispatchers.IO) {
         val files = JSONObject(http("https://archive.org/metadata/$id")).optJSONArray("files")
             ?: return@withContext null
-        var pick = ""
-        for (i in 0 until files.length()) {
-            val name = files.optJSONObject(i)?.optString("name").orEmpty()
-            if (!name.lowercase().endsWith(".mp4")) continue
-            // prefer the 512kb derivative: full size files are often 200MB+
-            if (name.contains("512kb", ignoreCase = true)) {
-                pick = name
-                break
-            }
-            if (pick.isBlank()) pick = name
-        }
-        if (pick.isBlank()) return@withContext null
-        val path = pick.split("/").joinToString("/") { enc(it).replace("+", "%20") }
-        "https://archive.org/download/$id/$path"
+        val names = (0 until files.length()).mapNotNull { files.optJSONObject(it)?.optString("name") }
+        val pick = pickPlayable(names) ?: return@withContext null
+        appendEncodedPath("https://archive.org/download/$id", pick)
     }
+
+    /** Prefers the 512kb derivative: full size files are often 200MB+. */
+    internal fun pickPlayable(names: List<String>): String? {
+        var fallback: String? = null
+        for (name in names) {
+            if (!name.lowercase().endsWith(".mp4")) continue
+            if (name.contains("512kb", ignoreCase = true)) return name
+            if (fallback == null) fallback = name
+        }
+        return fallback
+    }
+
+    internal fun appendEncodedPath(base: String, name: String): String =
+        base + "/" + name.split("/").joinToString("/") { enc(it).replace("+", "%20") }
 }

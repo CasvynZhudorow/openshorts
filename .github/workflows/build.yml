@@ -24,6 +24,9 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Test
+        run: gradle --no-daemon test
+
       - name: Build release APK
         run: gradle --no-daemon assembleRelease
 
